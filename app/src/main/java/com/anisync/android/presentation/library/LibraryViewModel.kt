@@ -519,6 +519,10 @@ class LibraryViewModel @Inject constructor(
                         LibrarySort.LAST_UPDATED -> sortableEntries.sortedWith(primaryDesc { it.entry.updatedAt })
                         LibrarySort.LAST_ADDED -> sortableEntries.sortedWith(primaryDesc { it.entry.createdAt })
                         LibrarySort.START_DATE -> sortableEntries.sortedWith(primaryDesc { it.entry.startedAt })
+                        LibrarySort.COMPLETED_DATE -> sortableEntries.sortedWith(
+                            compareBy<SortableEntry> { it.entry.completedAt == null }
+                                .then(primaryDesc { it.entry.completedAt })
+                        )
                         LibrarySort.RELEASE_DATE -> sortableEntries.sortedWith(primaryDesc { it.entry.mediaStartDate })
                         // On the level, not the raw Int: anything at or above 2 reads as High, so
                         // sorting on the raw value would order two rows the list draws identically.

@@ -14,6 +14,7 @@ private val SortColumns = listOf(
     LibrarySort.LAST_UPDATED,
     LibrarySort.LAST_ADDED,
     LibrarySort.START_DATE,
+    LibrarySort.COMPLETED_DATE,
     LibrarySort.RELEASE_DATE,
     LibrarySort.PRIORITY
 )

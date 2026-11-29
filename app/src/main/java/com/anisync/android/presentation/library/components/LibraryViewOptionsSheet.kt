@@ -44,6 +44,8 @@ import kotlin.math.roundToInt
 fun LibraryViewOptionsSheet(
     visible: Boolean,
     isGridView: Boolean,
+    compactList: Boolean,
+    onSetCompactList: (Boolean) -> Unit,
     autoColumns: Boolean,
     columnCount: Int,
     showScore: Boolean,
@@ -79,6 +81,15 @@ fun LibraryViewOptionsSheet(
             )
 
             Spacer(Modifier.height(16.dp))
+
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(R.string.library_compact_list), modifier = Modifier.weight(1f),
+                    style = MaterialTheme.typography.bodyLarge)
+                Switch(checked = compactList && !isGridView, onCheckedChange = {
+                    if (it) onSetGridView(false)
+                    onSetCompactList(it)
+                })
+            }
 
             // Automatic columns — only meaningful for the grid layout.
             Row(verticalAlignment = Alignment.CenterVertically) {

@@ -256,6 +256,7 @@
     <string name="sort_score">Score</string>
     <string name="sort_last_updated">Updated</string>
     <string name="sort_last_added">Added</string>
+    <string name="library_compact_list">Compact list</string>
     <string name="sort_start_date">Started</string>
     <string name="sort_release_date">Release date</string>
     <string name="sort_default">Default</string>

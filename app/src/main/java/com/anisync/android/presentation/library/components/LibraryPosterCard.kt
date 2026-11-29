@@ -575,7 +575,7 @@ private fun PosterSelectionCheck(selected: Boolean) {
  * stars or smileys.
  */
 @Composable
-private fun ScorePosterBadge(
+internal fun ScorePosterBadge(
     score: Double?,
     format: ScoreFormat,
     modifier: Modifier = Modifier

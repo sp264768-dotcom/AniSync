@@ -14,7 +14,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -36,7 +35,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ErrorOutline
@@ -49,7 +47,6 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Forum
 import androidx.compose.material.icons.filled.Group
-import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
@@ -100,7 +97,6 @@ import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -1717,7 +1713,6 @@ fun PageHeaderSection(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
-    val uriHandler = LocalUriHandler.current
 
     // --- Transition Keys ---
     val coverKey = remember(details.id) { TransitionKeys.cover(sourceScreen, details.id) }
@@ -1771,26 +1766,6 @@ fun PageHeaderSection(
                     .then(
                         if (isArtwork) Modifier.clickable(onClick = onBannerClick)
                         else Modifier
-                    )
-            )
-        }
-
-        // 2. Trailer affordance. A labelled chip rather than the unlabelled circle that used to
-        // float mid-banner, where it read as "play the show" instead of "play the trailer".
-        if (details.trailer?.site == "youtube" && details.trailer.id != null) {
-            TrailerChip(
-                onClick = {
-                    try {
-                        uriHandler.openUri("https://www.youtube.com/watch?v=${details.trailer.id}")
-                    } catch (_: Exception) {
-                        // Handle no browser installed if necessary
-                    }
-                },
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(
-                        end = dimensionResource(R.dimen.spacing_medium),
-                        top = topInset + 104.dp
                     )
             )
         }
@@ -1908,42 +1883,6 @@ private fun StatusBarScrim(alpha: Float, modifier: Modifier = Modifier) {
             .graphicsLayer { this.alpha = alpha }
             .background(bannerScrimBrush(scrimHeight))
     )
-}
-
-/**
- * Trailer entry point on the banner. Labelled, because an unlabelled play circle over cover art
- * reads as "watch the episode" and this opens YouTube.
- */
-@Composable
-private fun TrailerChip(
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val shape = CircleShape
-    Row(
-        modifier = modifier
-            .height(32.dp)
-            .clip(shape)
-            .background(Color.Black.copy(alpha = 0.55f))
-            .border(1.dp, Color.White.copy(alpha = 0.22f), shape)
-            .clickable(onClick = onClick)
-            .padding(start = 10.dp, end = 14.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Icon(
-            imageVector = Icons.Filled.PlayArrow,
-            contentDescription = null,
-            tint = Color.White,
-            modifier = Modifier.size(16.dp)
-        )
-        Spacer(modifier = Modifier.width(6.dp))
-        Text(
-            text = stringResource(R.string.details_trailer),
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.SemiBold,
-            color = Color.White
-        )
-    }
 }
 
 @OptIn(ExperimentalSharedTransitionApi::class, ExperimentalFoundationApi::class)

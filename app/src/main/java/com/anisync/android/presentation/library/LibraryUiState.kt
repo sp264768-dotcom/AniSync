@@ -176,6 +176,7 @@ enum class LibrarySort(val naturallyDescending: Boolean) {
     LAST_UPDATED(true),
     LAST_ADDED(true),
     START_DATE(true),
+    COMPLETED_DATE(true),
     RELEASE_DATE(true),
     PRIORITY(true);
 

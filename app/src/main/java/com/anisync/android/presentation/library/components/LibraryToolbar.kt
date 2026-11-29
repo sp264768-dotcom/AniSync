@@ -22,6 +22,7 @@ fun LibrarySort.label(): String = when (this) {
     LibrarySort.SCORE -> stringResource(R.string.sort_score)
     LibrarySort.LAST_UPDATED -> stringResource(R.string.sort_last_updated)
     LibrarySort.LAST_ADDED -> stringResource(R.string.sort_last_added)
+    LibrarySort.COMPLETED_DATE -> stringResource(R.string.completed_date)
     LibrarySort.START_DATE -> stringResource(R.string.sort_start_date)
     LibrarySort.RELEASE_DATE -> stringResource(R.string.sort_release_date)
     LibrarySort.PRIORITY -> stringResource(R.string.sort_priority)

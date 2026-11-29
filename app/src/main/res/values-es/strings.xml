@@ -66,6 +66,7 @@
     <string name="sort_score">Puntuación</string>
     <string name="sort_last_updated">Actualizado el</string>
     <string name="sort_last_added">Añadido el</string>
+    <string name="library_compact_list">Lista compacta</string>
     <string name="sort_start_date">Iniciado el</string>
     <string name="sort_release_date">Fecha de estreno</string>
     <string name="ascending">Ascendente</string>

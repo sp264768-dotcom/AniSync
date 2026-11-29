@@ -511,6 +511,14 @@ class AppSettings @Inject constructor(
     // Library view density: grid of posters (true) vs single-column list (false). One choice for the
     // whole screen — switching layout on any list switches every list. Persisted so it survives
     // restarts instead of resetting to grid.
+    private val _compactLibraryList = MutableStateFlow(prefs.getBoolean(KEY_COMPACT_LIBRARY_LIST, false))
+    val compactLibraryList = _compactLibraryList.asStateFlow()
+
+    fun setCompactLibraryList(compact: Boolean) {
+        _compactLibraryList.value = compact
+        prefs.edit().putBoolean(KEY_COMPACT_LIBRARY_LIST, compact).apply()
+    }
+
     private val _libraryGridView = MutableStateFlow(prefs.getBoolean(KEY_LIBRARY_GRID_VIEW, true))
     val libraryGridView: StateFlow<Boolean> = _libraryGridView.asStateFlow()
 
@@ -1640,6 +1648,7 @@ companion object {
         private const val KEY_FEED_FILTER = "feed_filter"
         private const val KEY_FEED_GROUP_LIST_UPDATES = "feed_group_list_updates"
         private const val KEY_FEED_MEDIA_TYPE_MANGA = "feed_media_type_manga"
+        private const val KEY_COMPACT_LIBRARY_LIST = "compact_library_list"
         private const val KEY_LIBRARY_GRID_VIEW = "library_grid_view"
         private const val KEY_DISCOVER_ANIME_SECTIONS = "discover_anime_sections"
         private const val KEY_DISCOVER_MANGA_SECTIONS = "discover_manga_sections"

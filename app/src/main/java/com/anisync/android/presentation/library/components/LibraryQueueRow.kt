@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -59,6 +60,7 @@ import coil3.request.ImageRequest
 import coil3.request.crossfade
 import com.anisync.android.R
 import com.anisync.android.data.TitleLanguage
+import com.anisync.android.domain.ScoreFormat
 import com.anisync.android.domain.LibraryEntry
 import com.anisync.android.domain.LibraryPriority
 import com.anisync.android.domain.url
@@ -103,6 +105,9 @@ fun LibraryQueueRow(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     titleLanguage: TitleLanguage = TitleLanguage.ROMAJI,
+    compact: Boolean = false,
+    showScore: Boolean = true,
+    scoreFormat: ScoreFormat = ScoreFormat.POINT_10_DECIMAL,
     /** Off wherever the view already states the priority, which is the Priority sort's headers. */
     showPriority: Boolean = false,
     onIncrement: (() -> Unit)? = null,
@@ -126,7 +131,7 @@ fun LibraryQueueRow(
         label = "QueueProgress"
     )
 
-    val shape = RoundedCornerShape(16.dp)
+    val shape = RoundedCornerShape(if (compact) 10.dp else 16.dp)
     val clickModifier = if (onLongPress != null) {
         Modifier.bouncyCombinedClickable(
             onClick = onClick,
@@ -172,10 +177,10 @@ fun LibraryQueueRow(
                 MaterialTheme.colorScheme.surfaceContainerLow
             }
         ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = if (compact) 0.dp else 2.dp),
         modifier = modifier
             .fillMaxWidth()
-            .height(RowHeight)
+            .then(if (compact) Modifier.heightIn(min = 80.dp) else Modifier.height(RowHeight))
             .then(clickModifier)
             .then(sharedModifier)
             .then(
@@ -186,8 +191,12 @@ fun LibraryQueueRow(
                 }
             )
     ) {
-        Row(modifier = Modifier.fillMaxSize().padding(10.dp)) {
+        Row(
+            modifier = if (compact) Modifier.fillMaxWidth().padding(end = 8.dp) else Modifier.fillMaxSize().padding(10.dp),
+            verticalAlignment = if (compact) Alignment.CenterVertically else Alignment.Top
+        ) {
             QueueCover(
+                width = if (compact) 76.dp else CoverWidth,
                 entry = entry,
                 title = title,
                 dimmed = selected,
@@ -199,7 +208,7 @@ fun LibraryQueueRow(
             Spacer(Modifier.width(12.dp))
 
             Column(modifier = Modifier.weight(1f)) {
-                Spacer(Modifier.height(6.dp))
+                if (!compact) Spacer(Modifier.height(6.dp))
                 Text(
                     text = title,
                     style = MaterialTheme.typography.titleMedium,
@@ -208,16 +217,20 @@ fun LibraryQueueRow(
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.height(40.dp)
+                    modifier = if (compact) Modifier else Modifier.height(40.dp)
                 )
                 Spacer(Modifier.height(6.dp))
+                if (compact && showScore && (entry.score ?: 0.0) > 0.0) {
+                    ScorePosterBadge(entry.score, scoreFormat)
+                    Spacer(Modifier.height(6.dp))
+                }
                 StateLineWithCount(
                     stateLine = { QueueStateLine(entry = entry, total = total, aired = aired) },
                     count = progressLabel(entry.progress, aired, total),
                     compactCount = progressLabel(entry.progress, aired, total, compact = true),
                     modifier = Modifier.fillMaxWidth()
                 )
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(if (compact) 4.dp else 8.dp))
                 EpisodeProgressBar(
                     progress = entry.progress,
                     aired = aired,
@@ -256,7 +269,8 @@ internal fun QueueCover(
     dimmed: Boolean,
     priority: LibraryPriority?,
     sharedTransitionScope: SharedTransitionScope?,
-    animatedVisibilityScope: AnimatedVisibilityScope?
+    animatedVisibilityScope: AnimatedVisibilityScope?,
+    width: androidx.compose.ui.unit.Dp = CoverWidth
 ) {
     val spatialSpec = AppMotion.rememberSpatialSpec()
     // A list thumbnail this small takes the shape scale's list-item radius, not the 18dp poster
@@ -283,7 +297,7 @@ internal fun QueueCover(
 
     Box(
         modifier = Modifier
-            .width(CoverWidth)
+            .width(width)
             .aspectRatio(0.7f)
             .then(coverModifier)
             .clip(shape)
