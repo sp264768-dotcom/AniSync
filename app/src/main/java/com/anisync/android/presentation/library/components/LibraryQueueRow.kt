@@ -14,7 +14,12 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.material3.LinearProgressIndicator
+import com.anisync.android.presentation.components.ScoreChip
+import java.time.Instant
+import java.time.ZoneOffset
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -77,8 +82,6 @@ import com.anisync.android.ui.theme.ListIndicatorKind
 import com.anisync.android.ui.theme.listIndicatorColor
 import com.anisync.android.util.getTitle
 
-/** Card height. Fixed so the right-hand action column lines up down the whole list. */
-private val RowHeight = 112.dp
 private val CoverWidth = 70.dp
 private val ActionSize = 56.dp
 
@@ -105,7 +108,7 @@ fun LibraryQueueRow(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     titleLanguage: TitleLanguage = TitleLanguage.ROMAJI,
-    compact: Boolean = false,
+    showReleaseYear: Boolean = false,
     showScore: Boolean = true,
     scoreFormat: ScoreFormat = ScoreFormat.POINT_10_DECIMAL,
     /** Off wherever the view already states the priority, which is the Priority sort's headers. */
@@ -131,7 +134,7 @@ fun LibraryQueueRow(
         label = "QueueProgress"
     )
 
-    val shape = RoundedCornerShape(if (compact) 10.dp else 16.dp)
+    val shape = RoundedCornerShape(16.dp)
     val clickModifier = if (onLongPress != null) {
         Modifier.bouncyCombinedClickable(
             onClick = onClick,
@@ -168,6 +171,19 @@ fun LibraryQueueRow(
         Modifier
     }
 
+    val titleSharedModifier = if (sharedTransitionScope != null && animatedVisibilityScope != null) {
+        with(sharedTransitionScope) {
+            Modifier.sharedBounds(
+                sharedContentState = rememberSharedContentState(key = TransitionKeys.title(TransitionKeys.LIBRARY, entry.mediaId)),
+                animatedVisibilityScope = animatedVisibilityScope,
+                boundsTransform = { _, _ -> spatialSpec },
+                resizeMode = SharedTransitionScope.ResizeMode.scaleToBounds()
+            )
+        }
+    } else {
+        Modifier
+    }
+
     Card(
         shape = shape,
         colors = CardDefaults.cardColors(
@@ -177,10 +193,9 @@ fun LibraryQueueRow(
                 MaterialTheme.colorScheme.surfaceContainerLow
             }
         ),
-        elevation = CardDefaults.cardElevation(defaultElevation = if (compact) 0.dp else 2.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
         modifier = modifier
             .fillMaxWidth()
-            .then(if (compact) Modifier.heightIn(min = 80.dp) else Modifier.height(RowHeight))
             .then(clickModifier)
             .then(sharedModifier)
             .then(
@@ -191,70 +206,118 @@ fun LibraryQueueRow(
                 }
             )
     ) {
-        Row(
-            modifier = if (compact) Modifier.fillMaxWidth().padding(end = 8.dp) else Modifier.fillMaxSize().padding(10.dp),
-            verticalAlignment = if (compact) Alignment.CenterVertically else Alignment.Top
-        ) {
+        Row(modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
             QueueCover(
-                width = if (compact) 76.dp else CoverWidth,
                 entry = entry,
                 title = title,
                 dimmed = selected,
                 priority = entry.priorityLevel.takeIf { showPriority },
                 sharedTransitionScope = sharedTransitionScope,
-                animatedVisibilityScope = animatedVisibilityScope
+                animatedVisibilityScope = animatedVisibilityScope,
+                width = 96.dp,
+                shape = RoundedCornerShape(topStart = 16.dp, bottomStart = 16.dp)
             )
 
-            Spacer(Modifier.width(12.dp))
-
-            Column(modifier = Modifier.weight(1f)) {
-                if (!compact) Spacer(Modifier.height(6.dp))
+            // Right Side: Content
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .padding(horizontal = 12.dp, vertical = 10.dp)
+            ) {
+                // Title
                 Text(
                     text = title,
                     style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    lineHeight = 20.sp,
                     color = MaterialTheme.colorScheme.onSurface,
+                    fontWeight = FontWeight.Bold,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = if (compact) Modifier else Modifier.height(40.dp)
+                    lineHeight = 20.sp,
+                    modifier = titleSharedModifier
                 )
-                Spacer(Modifier.height(6.dp))
-                if (compact && showScore && (entry.score ?: 0.0) > 0.0) {
-                    ScorePosterBadge(entry.score, scoreFormat)
-                    Spacer(Modifier.height(6.dp))
+
+                val year = if (showReleaseYear) entry.mediaStartDate?.let {
+                    Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).year
+                } ?: entry.seasonYear else null
+                if (year != null || (showScore && (entry.score ?: 0.0) > 0.0)) {
+                    Row(
+                        modifier = Modifier.padding(top = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        if (showScore) ScoreChip(score = entry.score, format = scoreFormat)
+                        if (year != null) Text(
+                            text = year.toString(), style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
-                StateLineWithCount(
-                    stateLine = { QueueStateLine(entry = entry, total = total, aired = aired) },
-                    count = progressLabel(entry.progress, aired, total),
-                    compactCount = progressLabel(entry.progress, aired, total, compact = true),
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Spacer(Modifier.height(if (compact) 4.dp else 8.dp))
-                EpisodeProgressBar(
-                    progress = entry.progress,
-                    aired = aired,
-                    total = total,
-                    fraction = animatedProgress,
-                    modifier = Modifier.fillMaxWidth()
-                )
+                if (onIncrement != null) QueueStateLine(entry, total, aired)
+                Spacer(Modifier.weight(1f))
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = stringResource(
+                                R.string.progress_format,
+                                entry.progress,
+                                total?.toString()
+                                    ?: stringResource(R.string.progress_unknown)
+                            ),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 11.sp
+                        )
+                    }
+                    LinearProgressIndicator(
+                        progress = { animatedProgress },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(6.dp)
+                            .clip(RoundedCornerShape(3.dp)),
+                        color = MaterialTheme.colorScheme.primary,
+                        trackColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f),
+                    )
+                }
             }
 
-            Spacer(Modifier.width(12.dp))
-
-            Box(
-                modifier = Modifier.size(ActionSize).align(Alignment.CenterVertically),
-                contentAlignment = Alignment.Center
-            ) {
-                when {
-                    selectionMode -> SelectionCheck(selected = selected)
-                    onIncrement != null -> IncrementButton(
-                        nextEpisode = entry.progress + 1,
-                        onIncrement = onIncrement,
-                        onEdit = onEdit
-                    )
-                    // A list with nothing to advance still gets its one-tap edit.
-                    onEdit != null -> EditButton(onEdit = onEdit)
+            val action = onIncrement ?: onEdit
+            if (selectionMode || action != null) {
+                val actionShape = RoundedCornerShape(12.dp)
+                Box(
+                    modifier = Modifier.width(56.dp).fillMaxHeight()
+                        .padding(end = 12.dp, top = 12.dp, bottom = 12.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (selectionMode) SelectionCheck(selected)
+                    else if (action != null) Surface(
+                        modifier = Modifier.fillMaxSize().bouncyCombinedClickable(
+                            onClick = action,
+                            onLongClick = onEdit.takeIf { onIncrement != null },
+                            role = Role.Button,
+                            onClickLabel = if (onIncrement != null)
+                                stringResource(R.string.a11y_action_mark_episode, entry.progress + 1)
+                            else stringResource(R.string.a11y_action_edit_entry),
+                            onLongClickLabel = stringResource(R.string.a11y_action_edit_entry),
+                            clipShape = actionShape
+                        ),
+                        shape = actionShape,
+                        color = if (onIncrement == null) MaterialTheme.colorScheme.secondaryContainer
+                            else MaterialTheme.colorScheme.primaryContainer
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(if (onIncrement == null) Icons.Default.Edit else Icons.Default.Add,
+                                contentDescription = null, modifier = Modifier.size(20.dp))
+                        }
+                    }
                 }
             }
         }
@@ -270,12 +333,12 @@ internal fun QueueCover(
     priority: LibraryPriority?,
     sharedTransitionScope: SharedTransitionScope?,
     animatedVisibilityScope: AnimatedVisibilityScope?,
-    width: androidx.compose.ui.unit.Dp = CoverWidth
+    width: androidx.compose.ui.unit.Dp = CoverWidth,
+    shape: RoundedCornerShape = RoundedCornerShape(12.dp)
 ) {
     val spatialSpec = AppMotion.rememberSpatialSpec()
     // A list thumbnail this small takes the shape scale's list-item radius, not the 18dp poster
     // radius: 18 on a 70dp-wide cover eats a quarter of its width.
-    val shape = RoundedCornerShape(12.dp)
     val cacheKey = TransitionKeys.imageCacheKey(TransitionKeys.LIBRARY, entry.mediaId) +
         "-" + com.anisync.android.domain.LocalCoverQuality.current.name +
         TransitionKeys.coverVersion(entry.cover.url() ?: entry.coverUrl)

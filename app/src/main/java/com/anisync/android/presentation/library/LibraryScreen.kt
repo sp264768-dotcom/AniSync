@@ -785,8 +785,8 @@ fun LibraryScreen(
     LibraryViewOptionsSheet(
         visible = showViewOptions,
         isGridView = isGridView,
-        compactList = appSettings.compactLibraryList.collectAsStateWithLifecycle().value,
-        onSetCompactList = appSettings::setCompactLibraryList,
+        showReleaseYear = appSettings.libraryListShowYear.collectAsStateWithLifecycle().value,
+        onSetShowReleaseYear = appSettings::setLibraryListShowYear,
         autoColumns = LocalGridColumnsAuto.current,
         columnCount = LocalGridColumnCount.current,
         showScore = uiState.showScoreOnCards,
@@ -908,7 +908,7 @@ private fun LibraryTabContent(
         buildQueueGroups(entries, uiState.sortOption, hasQuickProgress, mediaType)
     }
     val selectionMode = uiState.isSelectionMode
-    val compactList by LocalAppSettings.current.compactLibraryList.collectAsStateWithLifecycle()
+    val showReleaseYear by LocalAppSettings.current.libraryListShowYear.collectAsStateWithLifecycle()
     val selectable = tab.supportsSelection
     // Redundant under the Priority sort: the group headers already name the level.
     val showPriority = uiState.sortOption != LibrarySort.PRIORITY
@@ -923,11 +923,11 @@ private fun LibraryTabContent(
         contentPadding = PaddingValues(
             start = 24.dp,
             end = 24.dp,
-            top = 12.dp,
+            top = if (isGrid) 12.dp else 24.dp,
             bottom = 24.dp + LocalMainNavBarInset.current + if (selectionMode) 96.dp else 0.dp
         ),
         horizontalArrangement = Arrangement.spacedBy(16.dp),
-        verticalArrangement = Arrangement.spacedBy(if (isGrid) 20.dp else if (compactList) 4.dp else 12.dp),
+        verticalArrangement = Arrangement.spacedBy(if (isGrid) 20.dp else 12.dp),
         modifier = Modifier.fillMaxSize()
     ) {
         if (recapBanner != null) {
@@ -989,7 +989,7 @@ private fun LibraryTabContent(
                     )
                 } else {
                     LibraryQueueRow(
-                        compact = compactList,
+                        showReleaseYear = showReleaseYear,
                         showScore = uiState.showScoreOnCards,
                         scoreFormat = uiState.userScoreFormat,
                         entry = entry,
