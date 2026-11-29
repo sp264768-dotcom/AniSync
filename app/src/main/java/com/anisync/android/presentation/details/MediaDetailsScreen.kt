@@ -2022,7 +2022,7 @@ private fun ContentRow(
             val nativeTitle = remember(details.titleNative, displayTitle) {
                 details.titleNative?.takeIf { it.isNotBlank() && it != displayTitle }
             }
-            if (nativeTitle != null) {
+            if (details.type != MediaType.ANIME && nativeTitle != null) {
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
                     text = nativeTitle,
