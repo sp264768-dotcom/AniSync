@@ -1,5 +1,13 @@
 package com.anisync.android.presentation.details
 
+import com.anisync.android.presentation.components.bannerScrimHeight
+import com.anisync.android.presentation.components.bannerScrimBrush
+import com.anisync.android.presentation.components.bannerChromeTint
+import com.anisync.android.presentation.components.bannerChromeContainer
+import com.anisync.android.presentation.components.bannerChromeColors
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.layout.ScaleFactor
+import androidx.compose.ui.geometry.Size
 import com.anisync.android.type.MediaType
 import android.graphics.Bitmap
 import coil3.request.bitmapConfig
@@ -295,9 +303,27 @@ fun MediaDetailsScreen(
     // the previous pinnedScrollBehavior bookkeeping also reacted to pull-to-refresh drag
     // deltas, so any pull surfaced the opaque app bar over the PTR indicator while the
     // list was still at rest at the top. Real positions can't lie about overlap.
-    val isScrolled by remember(listState) {
-        derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 1 }
+    val overlapRampPx = with(LocalDensity.current) { 64.dp.toPx() }
+    val overlappedFraction by remember(listState, overlapRampPx) {
+        derivedStateOf {
+            if (listState.firstVisibleItemIndex > 0) 1f
+            else (listState.firstVisibleItemScrollOffset / overlapRampPx).coerceIn(0f, 1f)
+        }
     }
+    val isScrolled by remember { derivedStateOf { overlappedFraction > 0.01f } }
+
+    // While the banner is showing behind a transparent app bar (Loading/Success, unscrolled), the
+    // status-bar icons must stay white over the dark scrim regardless of theme — like the Play
+    // Store. Once the app bar fades in (scrolled) or on an error page, revert to the theme default.
+    // A title with neither artwork nor a trailer draws no banner at all, so there is nothing for
+    // the scrim to sit over and nothing for the chrome to sit on.
+    val bannerVisible = when (val state = uiState) {
+        is DetailsUiState.Success -> state.details.headerBanner != null
+        is DetailsUiState.Error -> false
+        DetailsUiState.Loading -> true
+    }
+    // No per-screen bar-appearance override: the icons follow the app theme, and recent platform
+    // builds pick them from the content behind the bar anyway. Legibility is the scrim's job.
 
     val isDetailsEnteringFromBackStack by remember {
         derivedStateOf {
@@ -383,8 +409,9 @@ fun MediaDetailsScreen(
                             (state as? DetailsUiState.Success)?.details?.getTitle(titleLanguage) ?: ""
                         }
 
-                        val chromeTint = MaterialTheme.colorScheme.onSurface
-                        val chromeColors = androidx.compose.material3.IconButtonDefaults.iconButtonColors(contentColor = chromeTint)
+                        val overBanner = !isScrolled && bannerVisible
+                        val chromeTint = bannerChromeTint(overBanner)
+                        val chromeColors = bannerChromeColors(overBanner)
 
                         with(sharedTransitionScope) {
                             TopAppBar(
@@ -434,7 +461,7 @@ fun MediaDetailsScreen(
                                             isFavorite = details.isFavourite,
                                             onClick = viewModel::toggleFavourite,
                                             inactiveColor = chromeTint,
-                                            containerColor = Color.Transparent,
+                                            containerColor = bannerChromeContainer(overBanner),
                                             boxSize = 40.dp
                                         )
                                         var menu by remember(details.id) { mutableStateOf(false) }
@@ -489,7 +516,7 @@ fun MediaDetailsScreen(
                                     // bar during pull-to-refresh.
                                     containerColor = animateColorAsState(
                                         if (isScrolled) MaterialTheme.colorScheme.surfaceContainer
-                                        else MaterialTheme.colorScheme.background,
+                                        else Color.Transparent,
                                         label = "DetailsAppBarContainer"
                                     ).value,
                                     titleContentColor = MaterialTheme.colorScheme.onSurface,
@@ -659,7 +686,9 @@ fun MediaDetailsScreen(
                     }
                 }
 
-
+                if (bannerVisible) {
+                    StatusBarScrim(alpha = { 1f - overlappedFraction }, modifier = Modifier.align(Alignment.TopCenter))
+                }
             }
 
             if (showEditSheet) {
@@ -972,7 +1001,10 @@ fun DetailsPageContent(
     var showImageViewer by rememberSaveable(details.id) { mutableStateOf(false) }
     var showScoreInfo by rememberSaveable { mutableStateOf(false) }
     var viewerIndex by rememberSaveable { mutableIntStateOf(0) }
-    val viewerImages = listOfNotNull(details.cover?.extraLarge ?: details.coverUrl, details.headerBanner).distinct()
+    val viewerCover = details.cover?.extraLarge ?: details.coverUrl
+    val viewerImages = remember(viewerCover, details.headerBanner) {
+        listOfNotNull(viewerCover, details.headerBanner).distinct()
+    }
 
     var showAllReviewsSheet by remember { mutableStateOf(false) }
     var showAllFollowingSheet by remember { mutableStateOf(false) }
@@ -1696,7 +1728,7 @@ private val MediaDetails.headerBanner: String?
     get() = bannerUrl ?: trailer?.thumbnail
 
 /** Banner artwork height below the status bar; the bleed is added on top. */
-private val MaxBannerHeight = 300.dp
+private val BannerHeight = 220.dp
 
 /** Zero inside a two-pane detail pane, where the host has already cleared the bar. */
 @Composable
@@ -1740,22 +1772,45 @@ fun PageHeaderSection(
 
     val bannerModel = remember(details) { details.headerBanner }
 
-    Column(modifier = modifier.fillMaxWidth().background(themeBackground)) {
-        Spacer(Modifier.height(statusBarInset() + 64.dp))
+    // Calculate if we need a custom crop ratio
+    // Standard YouTube thumbnails (hqdefault) usually have black letterbox bars for 16:9 content.
+    val needsZoom = remember(details, bannerModel) {
+        bannerModel != null && bannerModel == details.trailer?.thumbnail
+    }
+
+    // The header carries the status-bar height so the artwork fills it and the rest stays put.
+    val topInset = statusBarInset()
+
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            // Nothing to show means no banner rather than the cover stretched across the top as a
+            // stand-in, so the header shrinks to the cover and the title.
+            .height(topInset + if (bannerModel != null) 330.dp else 250.dp)
+    ) {
+        // Banner artwork and fallback thumbnails open the artwork picker.
         if (bannerModel != null) {
-            val request = remember(context, bannerModel) {
-                ImageRequest.Builder(context).data(bannerModel).bitmapConfig(Bitmap.Config.ARGB_8888).build()
-            }
-            AsyncImage(
-                model = request,
-                contentDescription = stringResource(R.string.cd_media_banner),
-                contentScale = ContentScale.Fit,
-                modifier = Modifier.fillMaxWidth().heightIn(max = MaxBannerHeight).aspectRatio(16f / 9f)
-                    .background(MaterialTheme.colorScheme.surfaceContainerLowest)
+            val isArtwork = details.bannerUrl != null
+            BannerImage(
+                model = remember(context, bannerModel) {
+                    ImageRequest.Builder(context).data(bannerModel).bitmapConfig(Bitmap.Config.ARGB_8888).build()
+                },
+                needsZoom = needsZoom,
+                contentDescription = if (isArtwork) stringResource(R.string.cd_media_banner)
+                else null,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(topInset + BannerHeight)
                     .clickable(onClick = onBannerClick)
             )
-            Spacer(Modifier.height(12.dp))
         }
+
+        // 3. Gradient Overlays (Visual integration)
+        if (bannerModel != null) {
+            BannerGradients(themeBackground = themeBackground)
+        }
+
+        // 4. Content Row (Cover + Title + Metadata)
         ContentRow(
             details = details,
             displayTitle = displayTitle,
@@ -1775,6 +1830,95 @@ fun PageHeaderSection(
 
 /** AniList's 100-point score the way the page writes it, 82 as 8.2. */
 private fun Int.asTenPointScore(): String = String.format("%.1f", this / 10f)
+
+@Composable
+private fun BannerImage(
+    model: Any?,
+    needsZoom: Boolean,
+    modifier: Modifier = Modifier,
+    contentDescription: String? = null
+) {
+    val contentScale = remember(needsZoom) {
+        if (needsZoom) {
+            object : ContentScale {
+                override fun computeScaleFactor(srcSize: Size, dstSize: Size): ScaleFactor {
+                    if (srcSize.width == 0f || srcSize.height == 0f) return ScaleFactor(1f, 1f)
+                    // YouTube standard thumbnails (hqdefault.jpg) are 4:3 with 16:9 content letterboxed (black bars).
+                    // We calculate the exact mathematical scale needed to fit the 16:9 content cleanly
+                    // into the destination bounds, completely avoiding arbitrary zooming or stretching.
+                    val contentHeight = srcSize.width * (9f / 16f)
+                    val widthScale = dstSize.width / srcSize.width
+                    val heightScale = dstSize.height / contentHeight
+
+                    // Use maxOf to ensure it fills the space completely, exactly like ContentScale.Crop
+                    val scale = maxOf(widthScale, heightScale)
+                    return ScaleFactor(scale, scale)
+                }
+            }
+        } else {
+            ContentScale.Crop
+        }
+    }
+
+    Box(modifier = modifier.clip(RectangleShape)) {
+        AsyncImage(
+            model = model,
+            contentDescription = contentDescription,
+            contentScale = contentScale,
+            alignment = Alignment.Center,
+            modifier = Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.surfaceVariant)
+        )
+    }
+}
+
+@Composable
+private fun BannerGradients(themeBackground: Color) {
+    val bottomGradient = remember(themeBackground) {
+        Brush.verticalGradient(colors = listOf(Color.Transparent, themeBackground))
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize() // Fill the 330dp container to align relative to it
+    ) {
+        // Gradient transitioning from image to solid background
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(240.dp)
+                .align(Alignment.BottomCenter)
+                .padding(bottom = 110.dp) // Starts fading before the solid block
+                .background(bottomGradient)
+        )
+        // Solid background block for the text area
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(110.dp)
+                .align(Alignment.BottomCenter)
+                .background(themeBackground)
+        )
+    }
+}
+
+/**
+ * Dark top-to-transparent gradient over the status bar, mirroring the Google Play Store detail page.
+ * Keeps the system icons (and the back arrow) readable over a bright banner while the app bar is
+ * transparent; [alpha] is driven to 0 as the opaque app bar scrolls in.
+ */
+@Composable
+private fun StatusBarScrim(alpha: () -> Float, modifier: Modifier = Modifier) {
+    val scrimHeight = bannerScrimHeight()
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(scrimHeight)
+            .graphicsLayer { this.alpha = alpha() }
+            .background(bannerScrimBrush(scrimHeight))
+    )
+}
 
 @OptIn(ExperimentalSharedTransitionApi::class, ExperimentalFoundationApi::class)
 @Composable
@@ -1810,7 +1954,7 @@ private fun ContentRow(
 
     Row(
         modifier = Modifier
-            .fillMaxWidth()
+            .fillMaxSize()
             .padding(horizontal = dimensionResource(R.dimen.spacing_large)),
         verticalAlignment = Alignment.Bottom
     ) {
