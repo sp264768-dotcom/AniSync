@@ -258,13 +258,14 @@ private fun PosterArt(
     ) {
         // 10dp inset either side, the 48dp action, and an 8dp gap the chip must never cross.
         val chipMaxWidth = (maxWidth - ActionSize - 28.dp).coerceAtLeast(0.dp)
+        val context = LocalContext.current
+        val coverUrl = entry.cover.url() ?: entry.coverUrl
+        val request = androidx.compose.runtime.remember(context, coverUrl, cacheKey) {
+            ImageRequest.Builder(context).data(coverUrl).crossfade(true)
+                .placeholderMemoryCacheKey(cacheKey).memoryCacheKey(cacheKey).build()
+        }
         AsyncImage(
-            model = ImageRequest.Builder(LocalContext.current)
-                .data(entry.cover.url() ?: entry.coverUrl)
-                .crossfade(true)
-                .placeholderMemoryCacheKey(cacheKey)
-                .memoryCacheKey(cacheKey)
-                .build(),
+            model = request,
             contentDescription = stringResource(R.string.a11y_media_poster, title),
             contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxSize()

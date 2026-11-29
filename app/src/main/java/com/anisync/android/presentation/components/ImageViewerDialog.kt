@@ -63,6 +63,8 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.net.toUri
 import coil3.compose.AsyncImage
+import android.graphics.Bitmap
+import coil3.request.bitmapConfig
 import coil3.request.CachePolicy
 import coil3.request.ImageRequest
 import coil3.request.crossfade
@@ -284,12 +286,14 @@ private fun ZoomableImage(
         contentAlignment = Alignment.Center
     ) {
         AsyncImage(
-            model = ImageRequest.Builder(context)
+            model = remember(context, imageUrl) { ImageRequest.Builder(context)
                 .data(imageUrl)
+                .size(if (context.getSystemService(android.app.ActivityManager::class.java).isLowRamDevice) 1536 else 2560)
+                .bitmapConfig(Bitmap.Config.ARGB_8888)
                 .crossfade(true)
                 .memoryCachePolicy(CachePolicy.ENABLED)
                 .diskCachePolicy(CachePolicy.ENABLED)
-                .build(),
+                .build() },
             contentDescription = stringResource(R.string.cd_zoomable_image),
             contentScale = ContentScale.Fit,
             modifier = Modifier
@@ -305,7 +309,7 @@ private fun ZoomableImage(
 }
 
 /** Downloads an image to the device's Downloads folder using [DownloadManager]. */
-private fun downloadImage(context: Context, imageUrl: String) {
+internal fun downloadImage(context: Context, imageUrl: String) {
     try {
         val uri = imageUrl.toUri()
         val fileName = uri.lastPathSegment?.let { segment ->

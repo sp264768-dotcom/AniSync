@@ -51,6 +51,20 @@ object ImageLoaderModule {
             // default OkHttp UA (catbox, imgur, …) are the main reason embedded images
             // "sometimes don't load". See [MediaHttp].
             .components {
+                add(coil3.intercept.Interceptor { chain ->
+                    val request = chain.request
+                    val url = request.data.toString()
+                    val replacement = com.anisync.android.data.LocalMediaStyle.replacement(url)
+                    val original = replacement ?: url
+                    val art = if (original.startsWith("https://image.tmdb.org/t/p/original/")) {
+                        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                            com.anisync.android.data.LocalMediaStyle.pinnedFile(original)
+                        } ?: replacement
+                    } else replacement
+                    if (art == null) chain.proceed() else chain.withRequest(request.newBuilder()
+                        .data(art).bitmapConfig(Bitmap.Config.ARGB_8888).memoryCacheKey(null as String?).placeholderMemoryCacheKey(null as String?)
+                        .diskCacheKey(null).build()).proceed()
+                })
                 add(OkHttpNetworkFetcherFactory(callFactory = { MediaHttp.imageClient }))
                 if (Build.VERSION.SDK_INT >= 28) {
                     add(AnimatedImageDecoder.Factory())

@@ -1,5 +1,9 @@
 package com.anisync.android.presentation.library
 
+import com.anisync.android.data.MediaStyle
+import com.anisync.android.data.LocalMediaStyle
+import com.anisync.android.data.TitleLanguage
+import com.anisync.android.util.getTitle
 import com.anisync.android.domain.LibraryEntry
 import com.anisync.android.domain.LibraryStatus
 import com.anisync.android.presentation.util.LIBRARY_ALL_TAB_ID
@@ -27,6 +31,28 @@ class LibrarySearchTest {
         type = null,
         status = status
     )
+
+    @Test
+    fun `a local name displays in every title language and keeps the AniList title`() {
+        val canonical = entry(1, LibraryStatus.COMPLETED)
+        val styled = MediaStyle(alias = "Re:Zero", poster = "poster").applyTo(canonical)
+        assertEquals(canonical.titleUserPreferred, styled.titleUserPreferred)
+        TitleLanguage.entries.forEach { assertEquals("Re:Zero", styled.getTitle(it)) }
+        assertEquals("poster", styled.cover?.extraLarge)
+        assertEquals(canonical.progress, styled.progress)
+    }
+
+    @Test
+    fun `artwork follows the media id across AniList sizes and distinguishes the banner`() {
+        val styles = mapOf(42 to MediaStyle(poster = "poster", banner = "banner"))
+        val base = "https://s4.anilist.co/file/anilistcdn/media/anime"
+        listOf("small/b42-a.jpg", "medium/b42-b.png", "large/bx42-c.jpg").forEach {
+            assertEquals("poster", LocalMediaStyle.replacement("$base/cover/$it", styles))
+        }
+        assertEquals("banner", LocalMediaStyle.replacement("$base/banner/42-original.jpg", styles))
+        assertEquals(null, LocalMediaStyle.replacement("$base/banner/420-original.jpg", styles))
+        assertEquals(null, LocalMediaStyle.replacement("https://example.org/42.jpg", styles))
+    }
 
     private val tabOrder = listOf(
         LIBRARY_ALL_TAB_ID,

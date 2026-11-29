@@ -1039,4 +1039,14 @@
     <string name="forum_sort_oldest_short">Más antiguo</string>
     <string name="discover_section_trending">En tendencia ahora</string>
     <string name="discover_section_airing_today">Emitiendose hoy</string>
+    <string name="custom_poster">Cambiar póster</string>
+    <string name="custom_banner">Cambiar banner</string>
+    <string name="custom_alias">Cambiar nombre visible</string>
+    <string name="custom_alias_hint">Déjalo vacío para usar el título de AniList.</string>
+    <string name="custom_view">Ver imagen</string>
+    <string name="custom_api_key">Clave de API o token de lectura</string>
+    <string name="custom_disconnect">Desconectar</string>
+    <string name="custom_no_art">Sin resultados</string>
+    <string name="custom_network_error">Revisa tu clave de TMDB y la conexión.</string>
+    <string name="custom_restore">Restaurar imagen de AniList</string>
 </resources>

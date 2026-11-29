@@ -18,8 +18,6 @@ import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.material3.LinearProgressIndicator
 import com.anisync.android.presentation.components.ScoreChip
-import java.time.Instant
-import java.time.ZoneOffset
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -237,9 +235,7 @@ fun LibraryQueueRow(
                     modifier = titleSharedModifier
                 )
 
-                val year = if (showReleaseYear) entry.mediaStartDate?.let {
-                    Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).year
-                } ?: entry.seasonYear else null
+                val year = if (showReleaseYear) entry.releaseYear else null
                 if (year != null || (showScore && (entry.score ?: 0.0) > 0.0)) {
                     Row(
                         modifier = Modifier.padding(top = 4.dp),
@@ -365,13 +361,14 @@ internal fun QueueCover(
             .then(coverModifier)
             .clip(shape)
     ) {
+        val context = LocalContext.current
+        val coverUrl = entry.cover.url() ?: entry.coverUrl
+        val request = androidx.compose.runtime.remember(context, coverUrl, cacheKey) {
+            ImageRequest.Builder(context).data(coverUrl).crossfade(true)
+                .placeholderMemoryCacheKey(cacheKey).memoryCacheKey(cacheKey).build()
+        }
         AsyncImage(
-            model = ImageRequest.Builder(LocalContext.current)
-                .data(entry.cover.url() ?: entry.coverUrl)
-                .crossfade(true)
-                .placeholderMemoryCacheKey(cacheKey)
-                .memoryCacheKey(cacheKey)
-                .build(),
+            model = request,
             contentDescription = stringResource(R.string.a11y_media_poster, title),
             contentScale = ContentScale.Crop,
             modifier = Modifier

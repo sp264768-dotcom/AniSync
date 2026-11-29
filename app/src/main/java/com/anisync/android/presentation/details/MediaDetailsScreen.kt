@@ -1,5 +1,17 @@
 package com.anisync.android.presentation.details
 
+import com.anisync.android.type.MediaType
+import android.graphics.Bitmap
+import coil3.request.bitmapConfig
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.aspectRatio
+import com.anisync.android.data.LocalMediaStyle
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenu
 import android.app.Activity
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
@@ -82,17 +94,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.Layout
-import androidx.compose.ui.layout.ScaleFactor
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
@@ -121,11 +130,6 @@ import com.anisync.android.domain.MediaFollowingEntry
 import com.anisync.android.domain.url
 import com.anisync.android.presentation.components.AnimatedFavoriteButton
 import com.anisync.android.presentation.components.AppPullToRefreshBox
-import com.anisync.android.presentation.components.bannerChromeColors
-import com.anisync.android.presentation.components.bannerChromeContainer
-import com.anisync.android.presentation.components.bannerChromeTint
-import com.anisync.android.presentation.components.bannerScrimBrush
-import com.anisync.android.presentation.components.bannerScrimHeight
 import com.anisync.android.presentation.components.alert.rememberRateLimitedRefresh
 import com.anisync.android.presentation.components.SegmentedTabGroup
 import com.anisync.android.presentation.components.HeaderLevel
@@ -210,7 +214,14 @@ fun MediaDetailsScreen(
     sharedTransitionScope: SharedTransitionScope,
     animatedVisibilityScope: AnimatedVisibilityScope
 ) {
-    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val originalState by viewModel.uiState.collectAsStateWithLifecycle()
+    val styles by LocalMediaStyle.styles.collectAsStateWithLifecycle()
+    val style = styles[mediaId]
+    val uiState = remember(originalState, style) {
+        val current = originalState
+        if (current is DetailsUiState.Success && style != null)
+            current.copy(details = style.applyTo(current.details)) else current
+    }
     val titleLanguage by viewModel.titleLanguage.collectAsStateWithLifecycle()
     val showEditSheet by viewModel.showEditSheet.collectAsStateWithLifecycle()
     val draftEntry by viewModel.draftEntry.collectAsStateWithLifecycle()
@@ -284,27 +295,9 @@ fun MediaDetailsScreen(
     // the previous pinnedScrollBehavior bookkeeping also reacted to pull-to-refresh drag
     // deltas, so any pull surfaced the opaque app bar over the PTR indicator while the
     // list was still at rest at the top. Real positions can't lie about overlap.
-    val overlapRampPx = with(LocalDensity.current) { 64.dp.toPx() }
-    val overlappedFraction by remember(listState, overlapRampPx) {
-        derivedStateOf {
-            if (listState.firstVisibleItemIndex > 0) 1f
-            else (listState.firstVisibleItemScrollOffset / overlapRampPx).coerceIn(0f, 1f)
-        }
+    val isScrolled by remember(listState) {
+        derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 1 }
     }
-    val isScrolled by remember { derivedStateOf { overlappedFraction > 0.01f } }
-
-    // While the banner is showing behind a transparent app bar (Loading/Success, unscrolled), the
-    // status-bar icons must stay white over the dark scrim regardless of theme — like the Play
-    // Store. Once the app bar fades in (scrolled) or on an error page, revert to the theme default.
-    // A title with neither artwork nor a trailer draws no banner at all, so there is nothing for
-    // the scrim to sit over and nothing for the chrome to sit on.
-    val bannerVisible = when (val state = uiState) {
-        is DetailsUiState.Success -> state.details.headerBanner != null
-        is DetailsUiState.Error -> false
-        DetailsUiState.Loading -> true
-    }
-    // No per-screen bar-appearance override: the icons follow the app theme, and recent platform
-    // builds pick them from the content behind the bar anyway. Legibility is the scrim's job.
 
     val isDetailsEnteringFromBackStack by remember {
         derivedStateOf {
@@ -386,13 +379,12 @@ fun MediaDetailsScreen(
                     topBar = {
                         val state = uiState
 
-                        val appBarTitle = remember(state, titleLanguage) {
+                        val appBarTitle = style?.alias ?: remember(state, titleLanguage) {
                             (state as? DetailsUiState.Success)?.details?.getTitle(titleLanguage) ?: ""
                         }
 
-                        val overBanner = !isScrolled && bannerVisible
-                        val chromeTint = bannerChromeTint(overBanner)
-                        val chromeColors = bannerChromeColors(overBanner)
+                        val chromeTint = MaterialTheme.colorScheme.onSurface
+                        val chromeColors = androidx.compose.material3.IconButtonDefaults.iconButtonColors(contentColor = chromeTint)
 
                         with(sharedTransitionScope) {
                             TopAppBar(
@@ -442,19 +434,41 @@ fun MediaDetailsScreen(
                                             isFavorite = details.isFavourite,
                                             onClick = viewModel::toggleFavourite,
                                             inactiveColor = chromeTint,
-                                            containerColor = bannerChromeContainer(overBanner),
+                                            containerColor = Color.Transparent,
                                             boxSize = 40.dp
                                         )
-                                        IconButton(
-                                            onClick = { onShareCard(details.id, details.coverColor) },
-                                            colors = chromeColors
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Filled.Share,
-                                                contentDescription = stringResource(R.string.action_share),
-                                                tint = chromeTint
-                                            )
+                                        var menu by remember(details.id) { mutableStateOf(false) }
+                                        var rename by rememberSaveable(details.id) { mutableStateOf(false) }
+                                        var art by rememberSaveable(details.id) { mutableStateOf<Boolean?>(null) }
+                                        Box {
+                                            IconButton(onClick = { menu = true }, colors = chromeColors) {
+                                                Icon(Icons.Default.MoreVert, stringResource(R.string.more_options), tint = chromeTint)
+                                            }
+                                            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                                                DropdownMenuItem(text = { Text(stringResource(R.string.action_share)) },
+                                                    onClick = { menu = false; onShareCard(details.id, details.coverColor) })
+                                                DropdownMenuItem(text = { Text(stringResource(R.string.custom_alias)) },
+                                                    onClick = { menu = false; rename = true })
+                                                if (isAnime) listOf(true, false).forEach { poster ->
+                                                    DropdownMenuItem(text = { Text(stringResource(if (poster) R.string.custom_poster else R.string.custom_banner)) },
+                                                        onClick = { menu = false; art = poster })
+                                                }
+                                            }
                                         }
+                                        if (rename) {
+                                            var draft by rememberSaveable(details.id) { mutableStateOf(style?.alias.orEmpty()) }
+                                            AlertDialog(onDismissRequest = { rename = false },
+                                                title = { Text(stringResource(R.string.custom_alias)) },
+                                                text = { OutlinedTextField(draft, { draft = it.take(160) }, singleLine = true,
+                                                    placeholder = { Text(details.getTitle(titleLanguage)) },
+                                                    supportingText = { Text(stringResource(R.string.custom_alias_hint)) }) },
+                                                confirmButton = { TextButton(onClick = {
+                                                    LocalMediaStyle.edit(details.id) { it.copy(alias = draft.trim().ifEmpty { null }) }
+                                                    rename = false
+                                                }) { Text(stringResource(R.string.save)) } },
+                                                dismissButton = { TextButton(onClick = { rename = false }) { Text(stringResource(R.string.cancel)) } })
+                                        }
+                                        art?.let { poster -> ArtworkDialog(details, poster) { art = null } }
                                     }
 
                                     // At a two-pane detail root the close (✕) sits on the trailing edge
@@ -475,7 +489,7 @@ fun MediaDetailsScreen(
                                     // bar during pull-to-refresh.
                                     containerColor = animateColorAsState(
                                         if (isScrolled) MaterialTheme.colorScheme.surfaceContainer
-                                        else Color.Transparent,
+                                        else MaterialTheme.colorScheme.background,
                                         label = "DetailsAppBarContainer"
                                     ).value,
                                     titleContentColor = MaterialTheme.colorScheme.onSurface,
@@ -645,15 +659,7 @@ fun MediaDetailsScreen(
                     }
                 }
 
-                // Play-Store-style scrim behind the transparent status bar so the system clock /
-                // battery / back arrow stay legible over a bright banner. Fades out as the opaque
-                // app bar scrolls in, and is suppressed on the error page (no banner there).
-                if (bannerVisible) {
-                    StatusBarScrim(
-                        alpha = 1f - overlappedFraction,
-                        modifier = Modifier.align(Alignment.TopCenter)
-                    )
-                }
+
             }
 
             if (showEditSheet) {
@@ -962,12 +968,11 @@ fun DetailsPageContent(
     }
 
     // ImageViewerDialog state for cover/banner image; it opens on whichever was tapped.
-    var showImageViewer by rememberSaveable { mutableStateOf(false) }
+    var art by rememberSaveable(details.id) { mutableStateOf<Boolean?>(null) }
+    var showImageViewer by rememberSaveable(details.id) { mutableStateOf(false) }
     var showScoreInfo by rememberSaveable { mutableStateOf(false) }
     var viewerIndex by rememberSaveable { mutableIntStateOf(0) }
-    val viewerImages = remember(details.cover.url() ?: details.coverUrl, details.bannerUrl) {
-        listOfNotNull(details.coverUrl, details.bannerUrl)
-    }
+    val viewerImages = listOfNotNull(details.cover?.extraLarge ?: details.coverUrl, details.headerBanner).distinct()
 
     var showAllReviewsSheet by remember { mutableStateOf(false) }
     var showAllFollowingSheet by remember { mutableStateOf(false) }
@@ -1092,12 +1097,10 @@ fun DetailsPageContent(
                     animatedVisibilityScope = animatedVisibilityScope,
                     titleLanguage = titleLanguage,
                     onCoverClick = {
-                        viewerIndex = 0
-                        showImageViewer = true
+                        if (details.type == MediaType.ANIME) art = true else { viewerIndex = 0; showImageViewer = viewerImages.isNotEmpty() }
                     },
                     onBannerClick = {
-                        viewerIndex = viewerImages.indexOf(details.bannerUrl).coerceAtLeast(0)
-                        showImageViewer = true
+                        if (details.type == MediaType.ANIME) art = false else { viewerIndex = viewerImages.lastIndex.coerceAtLeast(0); showImageViewer = viewerImages.isNotEmpty() }
                     },
                     onScoreClick = { showScoreInfo = true }
                 )
@@ -1649,7 +1652,8 @@ fun DetailsPageContent(
         )
     }
 
-    if (showImageViewer) {
+    art?.let { poster -> ArtworkDialog(details, poster) { art = null } }
+    if (showImageViewer && viewerImages.isNotEmpty()) {
         ImageViewerDialog(
             imageUrls = viewerImages,
             initialIndex = viewerIndex,
@@ -1692,7 +1696,7 @@ private val MediaDetails.headerBanner: String?
     get() = bannerUrl ?: trailer?.thumbnail
 
 /** Banner artwork height below the status bar; the bleed is added on top. */
-private val BannerHeight = 220.dp
+private val MaxBannerHeight = 300.dp
 
 /** Zero inside a two-pane detail pane, where the host has already cleared the bar. */
 @Composable
@@ -1718,7 +1722,7 @@ fun PageHeaderSection(
     val coverKey = remember(details.id) { TransitionKeys.cover(sourceScreen, details.id) }
     val titleKey = remember(details.id) { TransitionKeys.title(sourceScreen, details.id) }
     val coverQuality = com.anisync.android.domain.LocalCoverQuality.current
-    val headerCoverData = details.cover.url() ?: details.coverUrl
+    val headerCoverData = details.cover?.extraLarge ?: details.coverUrl ?: details.cover.url()
     val cacheKey = remember(details.id, coverQuality, headerCoverData) {
         TransitionKeys.imageCacheKey(sourceScreen, details.id) + "-" + coverQuality.name +
             TransitionKeys.coverVersion(headerCoverData)
@@ -1730,52 +1734,28 @@ fun PageHeaderSection(
     val themeBackground = MaterialTheme.colorScheme.background
 
     // --- Data Preparation ---
-    val displayTitle = remember(details, titleLanguage) { details.getTitle(titleLanguage) }
+    val styleMap by LocalMediaStyle.styles.collectAsStateWithLifecycle()
+    val displayTitle = styleMap[details.id]?.alias ?: details.getTitle(titleLanguage)
     val formattedScore = remember(details.score) { details.score?.asTenPointScore() }
 
     val bannerModel = remember(details) { details.headerBanner }
 
-    // Calculate if we need a custom crop ratio
-    // Standard YouTube thumbnails (hqdefault) usually have black letterbox bars for 16:9 content.
-    val needsZoom = remember(details, bannerModel) {
-        bannerModel != null && bannerModel == details.trailer?.thumbnail
-    }
-
-    // The header carries the status-bar height so the artwork fills it and the rest stays put.
-    val topInset = statusBarInset()
-
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            // Nothing to show means no banner rather than the cover stretched across the top as a
-            // stand-in, so the header shrinks to the cover and the title.
-            .height(topInset + if (bannerModel != null) 330.dp else 250.dp)
-    ) {
-        // 1. Banner Image Layer. Only real artwork opens the viewer: the trailer thumbnail that
-        // stands in for a missing banner isn't in the viewer's list.
+    Column(modifier = modifier.fillMaxWidth().background(themeBackground)) {
+        Spacer(Modifier.height(statusBarInset() + 64.dp))
         if (bannerModel != null) {
-            val isArtwork = details.bannerUrl != null
-            BannerImage(
-                model = bannerModel,
-                needsZoom = needsZoom,
-                contentDescription = if (isArtwork) stringResource(R.string.cd_media_banner)
-                else null,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(topInset + BannerHeight)
-                    .then(
-                        if (isArtwork) Modifier.clickable(onClick = onBannerClick)
-                        else Modifier
-                    )
+            val request = remember(context, bannerModel) {
+                ImageRequest.Builder(context).data(bannerModel).bitmapConfig(Bitmap.Config.ARGB_8888).build()
+            }
+            AsyncImage(
+                model = request,
+                contentDescription = stringResource(R.string.cd_media_banner),
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.fillMaxWidth().heightIn(max = MaxBannerHeight).aspectRatio(16f / 9f)
+                    .background(MaterialTheme.colorScheme.surfaceContainerLowest)
+                    .clickable(onClick = onBannerClick)
             )
+            Spacer(Modifier.height(12.dp))
         }
-
-        // 3. Gradient Overlays (Visual integration)
-        if (bannerModel != null) {
-            BannerGradients(themeBackground = themeBackground)
-        }
-
-        // 4. Content Row (Cover + Title + Metadata)
         ContentRow(
             details = details,
             displayTitle = displayTitle,
@@ -1796,95 +1776,6 @@ fun PageHeaderSection(
 /** AniList's 100-point score the way the page writes it, 82 as 8.2. */
 private fun Int.asTenPointScore(): String = String.format("%.1f", this / 10f)
 
-@Composable
-private fun BannerImage(
-    model: Any?,
-    needsZoom: Boolean,
-    modifier: Modifier = Modifier,
-    contentDescription: String? = null
-) {
-    val contentScale = remember(needsZoom) {
-        if (needsZoom) {
-            object : ContentScale {
-                override fun computeScaleFactor(srcSize: Size, dstSize: Size): ScaleFactor {
-                    if (srcSize.width == 0f || srcSize.height == 0f) return ScaleFactor(1f, 1f)
-                    // YouTube standard thumbnails (hqdefault.jpg) are 4:3 with 16:9 content letterboxed (black bars).
-                    // We calculate the exact mathematical scale needed to fit the 16:9 content cleanly
-                    // into the destination bounds, completely avoiding arbitrary zooming or stretching.
-                    val contentHeight = srcSize.width * (9f / 16f)
-                    val widthScale = dstSize.width / srcSize.width
-                    val heightScale = dstSize.height / contentHeight
-
-                    // Use maxOf to ensure it fills the space completely, exactly like ContentScale.Crop
-                    val scale = maxOf(widthScale, heightScale)
-                    return ScaleFactor(scale, scale)
-                }
-            }
-        } else {
-            ContentScale.Crop
-        }
-    }
-
-    Box(modifier = modifier.clip(RectangleShape)) {
-        AsyncImage(
-            model = model,
-            contentDescription = contentDescription,
-            contentScale = contentScale,
-            alignment = Alignment.Center,
-            modifier = Modifier
-                .fillMaxSize()
-                .background(MaterialTheme.colorScheme.surfaceVariant)
-        )
-    }
-}
-
-@Composable
-private fun BannerGradients(themeBackground: Color) {
-    val bottomGradient = remember(themeBackground) {
-        Brush.verticalGradient(colors = listOf(Color.Transparent, themeBackground))
-    }
-
-    Box(
-        modifier = Modifier
-            .fillMaxSize() // Fill the 330dp container to align relative to it
-    ) {
-        // Gradient transitioning from image to solid background
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(240.dp)
-                .align(Alignment.BottomCenter)
-                .padding(bottom = 110.dp) // Starts fading before the solid block
-                .background(bottomGradient)
-        )
-        // Solid background block for the text area
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(110.dp)
-                .align(Alignment.BottomCenter)
-                .background(themeBackground)
-        )
-    }
-}
-
-/**
- * Dark top-to-transparent gradient over the status bar, mirroring the Google Play Store detail page.
- * Keeps the system icons (and the back arrow) readable over a bright banner while the app bar is
- * transparent; [alpha] is driven to 0 as the opaque app bar scrolls in.
- */
-@Composable
-private fun StatusBarScrim(alpha: Float, modifier: Modifier = Modifier) {
-    val scrimHeight = bannerScrimHeight()
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(scrimHeight)
-            .graphicsLayer { this.alpha = alpha }
-            .background(bannerScrimBrush(scrimHeight))
-    )
-}
-
 @OptIn(ExperimentalSharedTransitionApi::class, ExperimentalFoundationApi::class)
 @Composable
 private fun ContentRow(
@@ -1902,7 +1793,7 @@ private fun ContentRow(
     onScoreClick: () -> Unit = {}
 ) {
     val context = LocalContext.current
-    val coverData = details.cover.url() ?: details.coverUrl
+    val coverData = details.cover?.extraLarge ?: details.coverUrl ?: details.cover.url()
     val coverImageRequest = remember(coverData, cacheKey) {
         ImageRequest.Builder(context)
             .data(coverData)
@@ -1919,7 +1810,7 @@ private fun ContentRow(
 
     Row(
         modifier = Modifier
-            .fillMaxSize()
+            .fillMaxWidth()
             .padding(horizontal = dimensionResource(R.dimen.spacing_large)),
         verticalAlignment = Alignment.Bottom
     ) {

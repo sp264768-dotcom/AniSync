@@ -10,10 +10,12 @@
 <data-extraction-rules>
     <cloud-backup>
         <include domain="sharedpref" path="." />
+        <exclude domain="sharedpref" path="tmdb_access.xml" />
         <include domain="database" path="anisync.db" />
     </cloud-backup>
     <device-transfer>
         <include domain="sharedpref" path="." />
+        <exclude domain="sharedpref" path="tmdb_access.xml" />
         <include domain="database" path="anisync.db" />
         <include domain="file" path="." />
     </device-transfer>

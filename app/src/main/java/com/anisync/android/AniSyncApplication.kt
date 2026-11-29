@@ -95,6 +95,7 @@ class AniSyncApplication : Application(), Configuration.Provider,
         // early, and this keeps it off the critical path of building the graph. See issue #84.
         AppCompatDelegate.setDefaultNightMode(AppSettings.persistedNightMode(this))
 
+        com.anisync.android.data.LocalMediaStyle.init(this)
         installCrashHandler()
 
         // App lock: observe app-level background/foreground so the lock re-arms when AniSync is sent

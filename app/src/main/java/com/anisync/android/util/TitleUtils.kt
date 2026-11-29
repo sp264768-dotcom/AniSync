@@ -35,7 +35,7 @@ fun MediaDetails.getTitle(language: TitleLanguage): String {
 }
 
 fun LibraryEntry.getTitle(language: TitleLanguage): String {
-    return TitleUtils.getTitle(language, titleRomaji, titleEnglish, titleNative, titleUserPreferred)
+    return displayAlias ?: TitleUtils.getTitle(language, titleRomaji, titleEnglish, titleNative, titleUserPreferred)
 }
 
 fun RelatedMedia.getTitle(language: TitleLanguage): String {

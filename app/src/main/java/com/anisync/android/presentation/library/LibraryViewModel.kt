@@ -443,6 +443,13 @@ class LibraryViewModel @Inject constructor(
                         LibrarySources(libraryEntries, favorites, listOrder, hiddenLists, tagsByMedia)
                     }
                 }
+                .combine(com.anisync.android.data.LocalMediaStyle.styles) { source, styles ->
+                    if (styles.isEmpty()) source else {
+                        fun List<LibraryEntry>.styled() = map { styles[it.mediaId]?.applyTo(it) ?: it }
+                        LibrarySources(source.entries.styled(), source.favorites.styled(), source.listOrder,
+                            source.hiddenLists, source.tagsByMedia)
+                    }
+                }
                 .combine(
                     _uiState.map { state ->
                         listOf(
@@ -968,6 +975,7 @@ class LibraryViewModel @Inject constructor(
  * on note text (#75).
  */
 private fun LibraryEntry.matchesQuery(lowerQuery: String): Boolean =
+    displayAlias?.contains(lowerQuery, ignoreCase = true) == true ||
     titleRomaji?.contains(lowerQuery, ignoreCase = true) == true ||
         titleEnglish?.contains(lowerQuery, ignoreCase = true) == true ||
         titleNative?.contains(lowerQuery, ignoreCase = true) == true ||

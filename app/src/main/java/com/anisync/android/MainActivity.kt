@@ -183,6 +183,16 @@ class MainActivity : AppCompatActivity() {
             // icons through WindowInsetsControllerCompat in AppTheme, which is the
             // mechanism the edge-to-edge guide documents for an in-app theme.
             enableEdgeToEdge()
+            @Suppress("DEPRECATION")
+            val panel = windowManager.defaultDisplay
+            val currentMode = panel.mode
+            val preferredRate = panel.supportedModes.filter {
+                it.physicalWidth == currentMode.physicalWidth && it.physicalHeight == currentMode.physicalHeight &&
+                    it.refreshRate <= 120.5f
+            }.maxOfOrNull { it.refreshRate }
+            if (preferredRate != null && preferredRate > 60f) {
+                window.attributes = window.attributes.apply { preferredRefreshRate = preferredRate }
+            }
 
             val savedLocale = appSettings.appLocale.value
             if (savedLocale != AppLocale.SYSTEM) {

@@ -244,7 +244,7 @@ fun SettingsScreen(
                 icon = Icons.Outlined.Info,
                 onClick = { onCategorySelected(SettingsCategory.About) }
             ),
-            if (BuildConfig.DEBUG || devToolsUnlocked) {
+            if (BuildConfig.IS_DEBUG_BUILD || devToolsUnlocked) {
                 CategoryData(
                     key = "dev_tools",
                     title = stringResource(R.string.settings_developer_tools),

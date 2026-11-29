@@ -16,6 +16,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.disabled
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
@@ -501,7 +504,7 @@ private fun StepperButton(
     val shape = RoundedCornerShape(dimensionResource(R.dimen.corner_radius_large))
     Surface(
         shape = shape,
-        color = if (enabled) container else container.copy(alpha = 0.4f),
+        color = if (enabled) container else MaterialTheme.colorScheme.surfaceContainerHighest,
         modifier = Modifier
             .width(68.dp)
             .height(44.dp)
@@ -513,7 +516,7 @@ private fun StepperButton(
                         onClickLabel = label,
                         clipShape = shape
                     )
-                } else Modifier
+                } else Modifier.semantics { contentDescription = label; disabled() }
             )
     ) {
         Box(contentAlignment = Alignment.Center) {
@@ -521,7 +524,7 @@ private fun StepperButton(
                 imageVector = icon,
                 contentDescription = null,
                 modifier = Modifier.size(20.dp),
-                tint = if (enabled) content else content.copy(alpha = 0.4f)
+                tint = if (enabled) content else MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
     }

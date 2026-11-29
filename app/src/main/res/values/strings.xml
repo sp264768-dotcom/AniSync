@@ -2496,4 +2496,14 @@
     <string name="recap_settings_stored">Recaps on this device</string>
     <string name="recap_settings_stored_empty">None yet. A recap is built from AniList the first time you open it</string>
     <string name="dev_recap_open_story">Open the story</string>
+    <string name="custom_poster">Change poster</string>
+    <string name="custom_banner">Change banner</string>
+    <string name="custom_alias">Edit display name</string>
+    <string name="custom_alias_hint">Leave empty to use the AniList title.</string>
+    <string name="custom_view">View image</string>
+    <string name="custom_api_key">API key or read access token</string>
+    <string name="custom_disconnect">Disconnect</string>
+    <string name="custom_no_art">No results</string>
+    <string name="custom_network_error">Check your TMDB key and connection.</string>
+    <string name="custom_restore">Restore AniList artwork</string>
 </resources>

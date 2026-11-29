@@ -319,7 +319,7 @@ fun DeveloperToolsScreen(
         Spacer(modifier = Modifier.height(16.dp))
 
         // Crash Reporter Debug — debug builds only; never reachable in an unlocked release.
-        if (BuildConfig.DEBUG) {
+        if (BuildConfig.IS_DEBUG_BUILD) {
             SettingsGroup {
                 Surface(
                     color = MaterialTheme.colorScheme.surfaceContainer,

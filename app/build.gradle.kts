@@ -179,6 +179,16 @@ android {
             resValue("string", "app_name", "AniSync Debug")
             buildConfigField("Boolean", "IS_DEBUG_BUILD", "true")
         }
+        // Daily-use APK that can update a previously installed personal debug copy.
+        create("personal") {
+            initWith(getByName("release"))
+            matchingFallbacks += listOf("release")
+            applicationIdSuffix = ".debug"
+            versionNameSuffix = "-personal"
+            signingConfig = signingConfigs.getByName("debug")
+            resValue("string", "app_name", "AniSync Personal")
+            buildConfigField("Boolean", "IS_DEBUG_BUILD", "true")
+        }
     }
 
     // Set up Product Flavors

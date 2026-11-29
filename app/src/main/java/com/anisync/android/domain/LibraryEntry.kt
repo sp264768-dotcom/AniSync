@@ -112,7 +112,8 @@ data class LibraryEntry(
      * Per-category scores, keyed by the category names in the viewer's AniList advanced scoring
      * settings. Empty when the viewer has advanced scoring off, which is the default.
      */
-    val advancedScores: Map<String, Double> = emptyMap()
+    val advancedScores: Map<String, Double> = emptyMap(),
+    val displayAlias: String? = null
 ) {
     val priorityLevel: LibraryPriority get() = LibraryPriority.of(priority)
 
